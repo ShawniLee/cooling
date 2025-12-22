@@ -22,8 +22,11 @@ class AJ_MIMO(nn.Module):
         self.dropout = dropout
         self.criterion = MSELoss_nan()
         self.cell_type = cell_type
+        self.use_learned_switch = False
+        self.duration_gate_dt_scale = 1.0
         self.expand_input = nn.Sequential(nn.Linear(k_in, k_h), nn.Tanh())
         self.expand_input_out = nn.Sequential(nn.Linear(k_in + k_out, k_h), nn.Tanh())
+        self.ode_nums = ode_nums
         self.aj_odes_forward = AJ_ODENets(ode_nums, layers, k_in, k_out, k_h, y_mean, y_std,
                                                   odes_para=odes_para, ode_2order=ode_2order,
                                                   state_transformation_predictor=state_transformation_predictor,
@@ -33,6 +36,82 @@ class AJ_MIMO(nn.Module):
                                                    odes_para=odes_para, ode_2order=ode_2order,
                                                     cell_type=cell_type,
                                                     Ly_share=Ly_share,scheme=scheme)
+
+        trans_in_dim = self._transition_in_dim(k_in=k_in, k_out=k_out, k_h=k_h, cell_type=cell_type)
+        self.transition_head = nn.Sequential(
+            nn.Linear(trans_in_dim, k_h),
+            nn.Tanh(),
+            nn.Linear(k_h, ode_nums),
+        )
+        self.transition_bias = nn.Parameter(torch.zeros(ode_nums, ode_nums))
+        self.register_buffer('transition_mask', torch.ones(ode_nums, ode_nums, dtype=torch.bool))
+
+        self.duration_head = nn.Sequential(
+            nn.Linear(trans_in_dim, k_h),
+            nn.Tanh(),
+            nn.Linear(k_h, 1),
+        )
+
+    @staticmethod
+    def _transition_in_dim(k_in: int, k_out: int, k_h: int, cell_type: str) -> int:
+        xt_dim = (1 + k_in + k_h) if cell_type == 'merge' else (k_in + k_h)
+        state_no_s_dim = (k_out + k_h + 1)  # [y,h,cum_t]
+        return state_no_s_dim + xt_dim
+
+    def init_transition_prior(self, prior_log_probs: torch.Tensor) -> None:
+        """
+        Initialize the per-previous-state transition bias with dataset-level transition log-probabilities.
+        Expected shape: (ode_nums, ode_nums).
+        """
+        if prior_log_probs.shape != self.transition_bias.shape:
+            raise ValueError(
+                f"prior_log_probs must have shape {tuple(self.transition_bias.shape)}, got {tuple(prior_log_probs.shape)}"
+            )
+        self.transition_bias.data.copy_(prior_log_probs.to(self.transition_bias.device))
+
+    def set_transition_mask(self, mask: torch.Tensor) -> None:
+        """
+        Set allowed transitions mask of shape (ode_nums, ode_nums).
+        mask[i, j] == True means transition i->j is allowed.
+        """
+        if mask.shape != self.transition_mask.shape:
+            raise ValueError(
+                f"mask must have shape {tuple(self.transition_mask.shape)}, got {tuple(mask.shape)}"
+            )
+        self.transition_mask.data.copy_(mask.to(self.transition_mask.device).bool())
+
+    def _build_xt_for_heads(self, x_in: torch.Tensor, cum_t_next: torch.Tensor) -> torch.Tensor:
+        if self.cell_type == 'merge':
+            s_cum_t = torch.sigmoid(cum_t_next)
+            return torch.cat([s_cum_t, x_in, self.expand_input(x_in)], dim=-1)
+        return torch.cat([x_in, self.expand_input(x_in)], dim=-1)
+
+    def _learned_next_state(self, prev_state: torch.Tensor, x_in: torch.Tensor, dt: torch.Tensor) -> torch.Tensor:
+        """
+        Predict s_t from (prev_state, x_t, dt_t) using learned duration+transition heads.
+        Returns shape (bs, 1) int tensor.
+        """
+        s_prev = prev_state[..., -1].long()
+        cum_t_next = prev_state[..., -2:-1] + dt
+
+        # state_for_heads = [y,h,cum_t_next,s_prev]
+        state_for_heads = torch.cat([prev_state[..., :-2], cum_t_next, prev_state[..., -1:]], dim=-1)
+        xt = self._build_xt_for_heads(x_in=x_in, cum_t_next=cum_t_next)
+        trans_x = torch.cat([state_for_heads[..., :-1], xt], dim=-1)
+
+        trans_logits = self.transition_head(trans_x) + self.transition_bias[s_prev]
+        allowed = self.transition_mask[s_prev]
+        trans_logits = trans_logits.masked_fill(~allowed, -1e9)
+        pred_remaining_time = torch.nn.functional.softplus(self.duration_head(trans_x)).squeeze(dim=-1)
+
+        gate_scale = float(self.duration_gate_dt_scale) if self.duration_gate_dt_scale is not None else 1.0
+        switch_now = pred_remaining_time <= gate_scale * dt.squeeze(dim=-1)
+
+        new_s = s_prev.clone()
+        if torch.any(switch_now):
+            new_s[switch_now] = trans_logits[switch_now].argmax(dim=-1)
+        return new_s.unsqueeze(dim=-1)
+
     def states_classification(self, states, inputs,t):
         reshape = False
         bs, l = None, None
@@ -48,9 +127,19 @@ class AJ_MIMO(nn.Module):
             xt = torch.cat([inputs, self.expand_input(inputs)], dim=-1)
 
         new_s, new_s_prob, extra_info = self.aj_odes_forward.state_transform(states, xt,x_in=inputs)
+        # Transition logits: supervised during training (Step 1). Not used for switching yet.
+        s_prev = states[..., -1].long()
+        trans_x = torch.cat([states[..., :-1], xt], dim=-1)
+        trans_logits = self.transition_head(trans_x) + self.transition_bias[s_prev]
+        allowed = self.transition_mask[s_prev]
+        trans_logits = trans_logits.masked_fill(~allowed, -1e9)
+        extra_info['trans_logits'] = trans_logits
+        extra_info['pred_remaining_time'] = torch.nn.functional.softplus(self.duration_head(trans_x))
         if reshape:
             new_s_prob = new_s_prob.reshape(bs, l, -1)
             new_s = new_s.reshape(bs, l, -1)
+            extra_info['trans_logits'] = trans_logits.reshape(bs, l, -1)
+            extra_info['pred_remaining_time'] = extra_info['pred_remaining_time'].reshape(bs, l, -1)
             if 'predicted_stop_cum_time' in extra_info.keys():
                 extra_info['predicted_stop_cum_time'] = extra_info['predicted_stop_cum_time'].reshape(bs, l, -1)
                 extra_info['real_cum_time'] = extra_info['real_cum_time'].reshape(bs, l, -1)
@@ -98,7 +187,12 @@ class AJ_MIMO(nn.Module):
             dt_i = dt[:, i, :]
             in_x_i = in_x[:, i, :]
             t_i = t[i]
-            aj_state_i = aj_states[:, i, :] if aj_states is not None else None
+            if aj_states is not None:
+                aj_state_i = aj_states[:, i, :]
+            elif self.use_learned_switch and self.cell_type != 'one' and state is not None:
+                aj_state_i = self._learned_next_state(prev_state=state, x_in=in_x_i, dt=dt_i)
+            else:
+                aj_state_i = None
             if self.cell_type == 'cde':
                 output, state = model(state, x0, dt=dt_i, new_s=aj_state_i,x_in=in_x_i,t=t_i,dx_dt=spline.derivative)
             else:

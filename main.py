@@ -34,6 +34,11 @@ parser.add_argument("--epochs", type=int, default=200, help="Number of epochs")
 parser.add_argument("--lr", type=float, default=0.005, help="learning rate")
 parser.add_argument("--bptt", type=int, default=800, help="bptt")
 parser.add_argument("--l2", type=float, default=0., help="L2 regularization")
+parser.add_argument("--lambda_trans", type=float, default=0.0, help="weight for per-step transition CE loss")
+parser.add_argument("--lambda_dur", type=float, default=0.0, help="weight for per-step remaining_time MSE loss")
+parser.add_argument("--train_heads_only", action="store_true", help="freeze backbone and train only added heads")
+parser.add_argument("--use_learned_switch", action="store_true", help="during inference, switch states using learned duration+transition heads")
+parser.add_argument("--duration_gate_dt_scale", type=float, default=1.0, help="switch when pred_remaining_time <= duration_gate_dt_scale * dt")
 parser.add_argument("--save", type=str, default='results', help="experiment logging folder")
 parser.add_argument("--eval_epochs", type=int, default=10, help="validation every so many epochs")
 parser.add_argument("--seed", type=int, default=None, help="random seed")
@@ -140,6 +145,52 @@ k_out = Ytrain.shape[1]
 
 Ntrain = Xtrain.shape[0]
 
+def compute_transition_prior_log_probs(states: np.ndarray, seq_bounds: dict, ode_nums: int, smoothing: float = 1.0) -> np.ndarray:
+    """
+    Dataset-level transition log-probabilities P(s_t=j | s_{t-1}=i), estimated from labeled training states.
+    Used to initialize a learnable transition bias (head-only training).
+    """
+    counts = np.full((ode_nums, ode_nums), float(smoothing), dtype=np.float64)
+    states_1d = states.reshape(-1).astype(np.int64, copy=False)
+    for _, (start, end) in seq_bounds.items():
+        seg = states_1d[int(start):int(end)]
+        if seg.shape[0] < 2:
+            continue
+        s_from = seg[:-1]
+        s_to = seg[1:]
+        valid = (s_from >= 0) & (s_from < ode_nums) & (s_to >= 0) & (s_to < ode_nums)
+        if not np.any(valid):
+            continue
+        np.add.at(counts, (s_from[valid], s_to[valid]), 1.0)
+    probs = counts / counts.sum(axis=1, keepdims=True)
+    return np.log(probs).astype(np.float32)
+
+def compute_transition_mask(states: np.ndarray, seq_bounds: dict, ode_nums: int) -> np.ndarray:
+    """
+    Allowed transitions mask derived from observed transitions in the labeled training set.
+    mask[i, j] == True iff transition i->j occurs at least once in training (plus always allow self-loop).
+    If a row has no observed outgoing transitions, fall back to allowing all transitions.
+    """
+    counts = np.zeros((ode_nums, ode_nums), dtype=np.int64)
+    states_1d = states.reshape(-1).astype(np.int64, copy=False)
+    for _, (start, end) in seq_bounds.items():
+        seg = states_1d[int(start):int(end)]
+        if seg.shape[0] < 2:
+            continue
+        s_from = seg[:-1]
+        s_to = seg[1:]
+        valid = (s_from >= 0) & (s_from < ode_nums) & (s_to >= 0) & (s_to < ode_nums)
+        if not np.any(valid):
+            continue
+        np.add.at(counts, (s_from[valid], s_to[valid]), 1)
+    mask = counts > 0
+    np.fill_diagonal(mask, True)
+    # If a state never appears or has no observed outgoing transitions, avoid masking everything out.
+    empty_rows = mask.sum(axis=1) == 0
+    if np.any(empty_rows):
+        mask[empty_rows] = True
+    return mask.astype(bool)
+
 
 """
 evaluation function
@@ -175,6 +226,9 @@ import yaml
 fs = open('./aj_ode/transformations/{}.yaml'.format(paras.aj_yaml), encoding='UTF-8', mode='r')
 aj_setting = yaml.load(fs, Loader=yaml.FullLoader)
 
+trans_prior_log_probs = compute_transition_prior_log_probs(strain, all_sqe_nums, aj_setting['ode_nums'])
+trans_mask = compute_transition_mask(strain, all_sqe_nums, aj_setting['ode_nums'])
+
 model = AJ_MIMO(aj_setting['ode_nums'], 1, k_in, k_out, paras.k_h, y_mean=Y_mean, y_std=Y_std,
                  odes_para=aj_setting['odes'],
                  ode_2order=aj_setting['ode_2order'],
@@ -191,26 +245,38 @@ model.apply(init_weights)
 if GPU:
     model = model.cuda()
 
-params = sum([np.prod(p.size()) for p in model.parameters()])
-logging('\n(scheme %s) with %d trainable parameters' % (paras.scheme, params))
+model.init_transition_prior(torch.tensor(trans_prior_log_probs, dtype=torch.float))
+model.set_transition_mask(torch.tensor(trans_mask))
+logging('Transition mask allowed edges: %d / %d' % (int(trans_mask.sum()), int(trans_mask.size)))
+model.use_learned_switch = bool(paras.use_learned_switch)
+model.duration_gate_dt_scale = float(paras.duration_gate_dt_scale)
+
+if paras.train_heads_only:
+    for name, param in model.named_parameters():
+        param.requires_grad = name.startswith('transition_') or name.startswith('duration_')
+
+trainable_params = sum([np.prod(p.size()) for p in model.parameters() if p.requires_grad])
+logging('\n(scheme %s) with %d trainable parameters' % (paras.scheme, trainable_params))
 for n, p in model.named_parameters():
     p_params = np.prod(p.size())
-    print('\t%s\t%d (cuda: %s)'%(n, p_params, str(p.is_cuda)))
+    print('\t%s\t%d (cuda: %s, grad: %s)' % (n, p_params, str(p.is_cuda), str(p.requires_grad)))
 
 logging('Architecture: ', model)
-log_value('model/params', params, 0)
+log_value('model/params', trainable_params, 0)
 
-optimizer = torch.optim.Adam(model.parameters(), lr=paras.lr, weight_decay=paras.l2)
+optimizer = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=paras.lr, weight_decay=paras.l2)
 
 
 
 trainer = EpochTrainer(model, optimizer, paras.epochs, Xtrain, Ytrain, strain, dttrain,
                        batch_size=paras.batch_size, gpu=GPU, bptt=paras.bptt,all_sqe_nums=all_sqe_nums, save_dir=paras.save,
-                       logging=logging, debug=paras.debug,mymodel = paras.mymodel)  #dttrain ignored for all but 'variable' methods
+                       logging=logging, debug=paras.debug, mymodel=paras.mymodel, lambda_trans=paras.lambda_trans,
+                       lambda_dur=paras.lambda_dur)  #dttrain ignored for all but 'variable' methods
 t00 = time()
 best_dev_error = 1.e5
 best_dev_epoch = 1
 error_test = -1
+error_test_sum = 0
 
 max_epochs_no_decrease = 30  # If error in dev does not decrease in long time, the training will be paused early.
 

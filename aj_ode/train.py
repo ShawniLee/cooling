@@ -13,7 +13,8 @@ by chunking into bbtt-long segments.
 
 class EpochTrainer(object):
     def __init__(self, model, optimizer, epochs, X, Y, states, dt, batch_size=1, gpu=False, bptt=50,all_sqe_nums=False,
-                 save_dir='./', short_encoding=False, logging=None, debug=False,mymodel=None):
+                 save_dir='./', short_encoding=False, logging=None, debug=False,mymodel=None, lambda_trans: float = 0.0,
+                 lambda_dur: float = 0.0):
 
         tr = TimeRecorder()
         self.model = model
@@ -27,6 +28,8 @@ class EpochTrainer(object):
         self.bptt = bptt  # for now: constant segment length, hence constant train indices
         self.w = min(bptt, X.shape[0]//2)
         self.class_criterion = torch.nn.CrossEntropyLoss()
+        self.lambda_trans = float(lambda_trans)
+        self.lambda_dur = float(lambda_dur)
         self.all_states = None
         self.rnn_states = None
         self.debug = debug
@@ -61,10 +64,22 @@ class EpochTrainer(object):
                 tail = self.all_sqe_nums[key][1]
                 N = tail-head
                 self.all_sqe_nums[key][0] = Xtrain.shape[0]
-                Xtrain = np.append(Xtrain, np.asarray([self.X[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])).reshape(-1, 800,2)  # (instances N-w+1, w, k_in)
-                Ytrain = np.append(Ytrain, np.asarray([self.Y[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])).reshape(-1, 800,3)  # (instances N-w+1, w, k_out)
-                dttrain = np.append(dttrain, np.asarray([self.dt[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])).reshape(-1, 800,1)  # (instances N-w+1, w, k_out)
-                states_train = np.append(states_train, np.asarray([self.states[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])).reshape(-1, 800,1)  # (instances N-w+1, w, k_out)
+                Xtrain = np.append(
+                    Xtrain,
+                    np.asarray([self.X[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])
+                ).reshape(-1, w, 2)  # (instances N-w+1, w, k_in)
+                Ytrain = np.append(
+                    Ytrain,
+                    np.asarray([self.Y[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])
+                ).reshape(-1, w, 3)  # (instances N-w+1, w, k_out)
+                dttrain = np.append(
+                    dttrain,
+                    np.asarray([self.dt[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])
+                ).reshape(-1, w, 1)  # (instances N-w+1, w, 1)
+                states_train = np.append(
+                    states_train,
+                    np.asarray([self.states[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])
+                ).reshape(-1, w, 1)  # (instances N-w+1, w, 1)
                 self.all_sqe_nums[key][1] = Xtrain.shape[0]-self.w
             Xtrain = torch.tensor(Xtrain, dtype=torch.float)
             Ytrain = torch.tensor(Ytrain, dtype=torch.float)
@@ -157,6 +172,37 @@ class EpochTrainer(object):
                 )
 
                 states_label = s
+                loss_trans = None
+                if 'trans_logits' in extra_info:
+                    trans_logits = extra_info['trans_logits']
+                    loss_trans = self.class_criterion(
+                        trans_logits.reshape(-1, trans_logits.shape[-1]).contiguous(),
+                        states_label.reshape(-1).contiguous(),
+                    )
+                loss_dur = None
+                if self.lambda_dur > 0 and 'pred_remaining_time' in extra_info:
+                    # Remaining time label in the same units as cum_t (dt accumulation).
+                    # Only supervise time steps whose current state ends within this window (otherwise censored).
+                    dt_seq = dt.squeeze(dim=-1)  # (bs, w)
+                    s_seq = states_label.squeeze(dim=-1)  # (bs, w)
+                    w = s_seq.size(1)
+                    remaining_time = torch.full_like(dt_seq, float('nan'))
+                    valid = torch.zeros_like(dt_seq, dtype=torch.bool)
+                    for l in reversed(range(w - 1)):
+                        same = (s_seq[:, l] == s_seq[:, l + 1])
+                        change_next = ~same
+                        if torch.any(change_next):
+                            remaining_time[change_next, l] = dt_seq[change_next, l]
+                            valid[change_next, l] = True
+                        carry = same & valid[:, l + 1]
+                        if torch.any(carry):
+                            remaining_time[carry, l] = dt_seq[carry, l] + remaining_time[carry, l + 1]
+                            valid[carry, l] = True
+
+                    pred_remain = extra_info['pred_remaining_time'].squeeze(dim=-1)
+                    not_nan = valid & ~torch.isnan(pred_remain) & ~torch.isnan(remaining_time)
+                    if torch.any(not_nan):
+                        loss_dur = torch.nn.functional.mse_loss(pred_remain[not_nan], remaining_time[not_nan])
                 if 'predicted_stop_cum_time' in extra_info.keys():
                     stop_time_label = torch.zeros_like(extra_info['real_cum_time']) * float('nan')
                     stop_time_label_tmp = torch.zeros_like(stop_time_label[:,0]) * float('nan') # make a nan Tensor with shape (bs, 1)
@@ -183,7 +229,13 @@ class EpochTrainer(object):
                 aj_states_classifications_pred_all.append(all_aj_states_tag.reshape(-1).detach().cpu())
                 aj_states_classifications_label_all.append(states_label.reshape(-1).detach().cpu())
             if self.mymodel != 'one':
-                loss = loss_classification + loss_pred+loss_h
+                loss = loss_pred + loss_h
+                if self.lambda_trans > 0 and loss_trans is not None:
+                    loss = loss + self.lambda_trans * loss_trans
+                else:
+                    loss = loss + loss_classification
+                if self.lambda_dur > 0 and loss_dur is not None:
+                    loss = loss + self.lambda_dur * loss_dur
             else:
                 loss = loss_pred+loss_h
 
@@ -200,10 +252,20 @@ class EpochTrainer(object):
                     float(loss_pred.item()), tr
                 ))
             else:
-                self.logging('Epoch {}, iters {}-{}, train_size {} ,loss {:.4f} loss_h {:.4f},loss_pred {:.4f}, loss_class {:.4f},time {}'.format(
-                    epoch, i+1, int(np.ceil((len(train_inds)-1) / self.batch_size)), bs , float(loss.item()),
-                    float(loss_h),float(loss_pred.item()), float(loss_classification.item()), tr
-                ))
+                parts = [
+                    'Epoch {}, iters {}-{}, train_size {} ,loss {:.4f} loss_h {:.4f},loss_pred {:.4f}'.format(
+                        epoch, i + 1, int(np.ceil((len(train_inds) - 1) / self.batch_size)), bs, float(loss.item()),
+                        float(loss_h), float(loss_pred.item())
+                    )
+                ]
+                if self.lambda_trans > 0 and loss_trans is not None:
+                    parts.append('loss_trans {:.4f}'.format(float(loss_trans.item())))
+                else:
+                    parts.append('loss_class {:.4f}'.format(float(loss_classification.item())))
+                if self.lambda_dur > 0 and loss_dur is not None:
+                    parts.append('loss_dur {:.4f}'.format(float(loss_dur.item())))
+                parts.append('time {}'.format(tr))
+                self.logging(' '.join(parts))
             if self.debug and i>=1:
                 break
         epoch_loss /= cum_bs

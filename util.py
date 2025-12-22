@@ -231,7 +231,7 @@ def process_dataset_one(df):
                           ).total_seconds()/10
     )
     df['delta'] = df['time'][1:] - df['time'][:-1]
-    df.interpolate(axis=0, method='linear', limit_direction='both', inplace=True)
+    _interpolate_numeric_inplace(df, axis=0, method='linear', limit_direction='both')
     return df
 
 def process_dataset(df):
@@ -245,8 +245,15 @@ def process_dataset(df):
                           ).total_seconds()/10
     )
     df['delta'] = df['time'][1:] - df['time'][:-1]
-    df.interpolate(axis=0, method='linear', limit_direction='both', inplace=True)
+    _interpolate_numeric_inplace(df, axis=0, method='linear', limit_direction='both')
     return df
+
+
+def _interpolate_numeric_inplace(df: pd.DataFrame, **kwargs) -> None:
+    numeric_cols = df.select_dtypes(include=[np.number]).columns
+    if len(numeric_cols) == 0:
+        return
+    df.loc[:, numeric_cols] = df.loc[:, numeric_cols].interpolate(**kwargs)
 
 
 class ScalarFormatterForceFormat(ScalarFormatter):
