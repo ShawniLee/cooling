@@ -215,6 +215,18 @@ def get_Dataset(path):
     df = process_dataset(df)
     return df[['Pserver', 'Tr']], df[['Ti', 'Pcooling', 'Power cooling']], df[['time']], df[['states']]
 
+def get_bouncing_ball_dataset(path):
+    data = np.load(path)
+    y = data['y'].astype(np.float32)  # (num_seq, seq_len, 1)
+    states = data['z'].astype(np.int64)  # (num_seq, seq_len)
+    num_seq, seq_len, _ = y.shape
+    flat_y = y.reshape(-1, 1)
+    flat_states = states.reshape(-1, 1)
+    # keep time increasing across sequences to avoid negative deltas
+    offsets = (np.arange(num_seq, dtype=np.float32) * seq_len)[:, None]
+    t = (np.arange(seq_len, dtype=np.float32)[None, :] + offsets).reshape(-1, 1)
+    return flat_y, flat_y.copy(), t, flat_states, seq_len, num_seq
+
 def get_Dataset_one(path):
     df = pd.read_csv(path)
     df = process_dataset_one(df)
@@ -356,10 +368,33 @@ def visualize_prediction_power(Y_label, Y_pred, s_test, pserver,temperature,base
         plt.savefig(os.path.join(
             base_dir, dir_name, '%i-%i-%i.pdf' % (ID, begin, begin + seg_length)
         ))
+    plt.savefig(os.path.join(
+        base_dir, dir_name, '%i-%i-%i.eps' % (ID, begin, begin + seg_length)
+    ),format="eps",dpi=600)
+    plt.close()
+
+def visualize_bouncing_ball_prediction(Y_label, Y_pred, s_test, base_dir, seg_length=150, dir_name='visualizations'):
+    assert len(Y_pred) == len(Y_label)
+    if not os.path.exists(os.path.join(base_dir, dir_name)):
+        os.mkdir(os.path.join(base_dir, dir_name))
+    ID = 0
+    for begin in range(0, len(Y_pred), seg_length):
+        ID += 1
+        end = min(begin + seg_length, len(Y_pred))
+        plt.figure(figsize=(10, 4))
+        X = np.arange(begin, end)
+        plt.plot(X, Y_label[begin:end, 0], label='truth')
+        plt.plot(X, Y_pred[begin:end, 0], label='prediction')
+        if s_test is not None:
+            states_seg = s_test[begin:end].reshape(-1)
+            plt.scatter(X, Y_pred[begin:end, 0], c=states_seg, cmap='coolwarm', s=10, label='state (color)')
+        plt.xlabel('indexes')
+        plt.ylabel('position')
+        plt.legend()
+        plt.tight_layout()
         plt.savefig(os.path.join(
-            base_dir, dir_name, '%i-%i-%i.eps' % (ID, begin, begin + seg_length)
-        ),format="eps",dpi=600)
+            base_dir, dir_name, '%i-%i-%i.png' % (ID, begin, end)
+        ))
         plt.close()
 def t2np(tensor):
     return tensor.squeeze(dim=0).detach().cpu().numpy()
-

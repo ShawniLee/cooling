@@ -22,6 +22,8 @@ class EpochTrainer(object):
         self.X, self.Y, self.states, self.dt = X, Y, states, dt
         self.batch_size = batch_size
         self.gpu = gpu
+        self.k_in = X.shape[1]
+        self.k_out = Y.shape[1]
         self.Xtrain, self.Ytrain = None, None
         self.all_sqe_nums = all_sqe_nums
         self.bptt = bptt  # for now: constant segment length, hence constant train indices
@@ -48,28 +50,34 @@ class EpochTrainer(object):
     def set_train_tensors(self):
 
         tr = TimeRecorder()
+        raw_spans = {k: v[:] for k, v in self.all_sqe_nums.items()}
+        min_seq_len = min([tail - head for head, tail in raw_spans.values()])
+        self.w = min(self.w, max(1, min_seq_len // 2))
 
         with tr('batch data generation'):
-            w = self.w
-            Xtrain = []
-            Ytrain = []
-            dttrain = []
-            states_train = []
-            Xtrain = np.array(Xtrain)
-            for key in self.all_sqe_nums:
-                head = self.all_sqe_nums[key][0]
-                tail = self.all_sqe_nums[key][1]
-                N = tail-head
-                self.all_sqe_nums[key][0] = Xtrain.shape[0]
-                Xtrain = np.append(Xtrain, np.asarray([self.X[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])).reshape(-1, 800,2)  # (instances N-w+1, w, k_in)
-                Ytrain = np.append(Ytrain, np.asarray([self.Y[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])).reshape(-1, 800,3)  # (instances N-w+1, w, k_out)
-                dttrain = np.append(dttrain, np.asarray([self.dt[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])).reshape(-1, 800,1)  # (instances N-w+1, w, k_out)
-                states_train = np.append(states_train, np.asarray([self.states[i + head:head + min(N, i + w), :] for i in range(max(1, N - w + 1))])).reshape(-1, 800,1)  # (instances N-w+1, w, k_out)
-                self.all_sqe_nums[key][1] = Xtrain.shape[0]-self.w
-            Xtrain = torch.tensor(Xtrain, dtype=torch.float)
-            Ytrain = torch.tensor(Ytrain, dtype=torch.float)
-            dttrain = torch.tensor(dttrain, dtype=torch.float)
-            states_train = torch.tensor(states_train, dtype=torch.long)
+            X_segments = []
+            Y_segments = []
+            dt_segments = []
+            states_segments = []
+            new_spans = {}
+            for key, (head, tail) in raw_spans.items():
+                N = tail - head
+                num_segments = max(1, N - self.w + 1)
+                dataset_start = len(X_segments)
+                for i in range(num_segments):
+                    start = head + i
+                    end = start + self.w
+                    X_segments.append(self.X[start:end, :])
+                    Y_segments.append(self.Y[start:end, :])
+                    dt_segments.append(self.dt[start:end, :])
+                    states_segments.append(self.states[start:end, :])
+                new_spans[key] = [dataset_start, dataset_start + (num_segments - self.w)]
+
+            self.all_sqe_nums = new_spans
+            Xtrain = torch.tensor(np.stack(X_segments), dtype=torch.float)
+            Ytrain = torch.tensor(np.stack(Y_segments), dtype=torch.float)
+            dttrain = torch.tensor(np.stack(dt_segments), dtype=torch.float)
+            states_train = torch.tensor(np.stack(states_segments), dtype=torch.long)
 
         self.train_list = self.random_list();
         with tr('batch data to cuda'):
@@ -77,7 +85,7 @@ class EpochTrainer(object):
             self.Ytrain = Ytrain.cuda() if self.gpu else Ytrain
             self.dttrain = dttrain.cuda() if self.gpu else dttrain
             self.states_train = states_train.cuda() if self.gpu else states_train
-            self.train_inds = list(range(self.Xtrain.size(0)-w))  # all instances, minus w to prepare historical seq
+            self.train_inds = list(range(self.Xtrain.size(0)-self.w))  # all instances, minus w to prepare historical seq
 
         with tr('long seq data generation'):
             Xtrain1 = torch.tensor(self.X, dtype=torch.float).unsqueeze(0)  # (1, seq_len, n_in)  all lengths
@@ -87,13 +95,15 @@ class EpochTrainer(object):
             self.Xtrain1 = Xtrain1.cuda() if self.gpu else Xtrain1
             self.Ytrain1 = Ytrain1.cuda() if self.gpu else Ytrain1
             self.dttrain1 = dttrain1.cuda() if self.gpu else dttrain1
-            self.states_train1 = states_train1.cuda() if self.gpu else self.states_train1
+            self.states_train1 = states_train1.cuda() if self.gpu else states_train1
 
         self.logging('preparing data: {}'.format(tr))
     def random_list(self):
         train_list=[]
         for key in self.all_sqe_nums:
             a = [i for i in range(self.all_sqe_nums[key][0],(self.all_sqe_nums[key][1]))]
+            if len(a)==0:
+                continue
             print(a[-1])
             train_list += a
         return train_list
@@ -107,6 +117,10 @@ class EpochTrainer(object):
         self.model.zero_grad()
         aj_states_classifications_pred_all = []
         aj_states_classifications_label_all = []
+
+        if len(train_inds) == 0:
+            self.logging('No training windows available; consider reducing bptt.')
+            return 0.0
 
         for i in range(int(np.ceil(len(train_inds) / self.batch_size))):
             # get indices for next batch

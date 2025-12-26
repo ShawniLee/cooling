@@ -1,0 +1,19 @@
+ode_nums: 2
+transformations: []
+predictors: []
+ode_2order: False
+Ly_share: False
+
+# Single-channel position output
+# y_type:
+#   s: stationary           dy_dt = f(ht) - yt
+#   n: non-stationary       dy_dt = f(ht)
+#   d: directed prediction  yt = f(ht)
+odes:
+- name: left
+  cell: gru
+  y_type: ['n']
+
+- name: right
+  cell: gru
+  y_type: ['n']
