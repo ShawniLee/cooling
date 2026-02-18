@@ -106,7 +106,7 @@ venv.bak/
 .mypy_cache/
 
 /ori_data/*.csv
-
+data/*
 /jupyters/*
 /interpolation_test.py
 /interpolate_test/
