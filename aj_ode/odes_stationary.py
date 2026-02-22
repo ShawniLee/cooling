@@ -4,6 +4,38 @@ import torch
 from aj_ode.modules import Predictor, ODEMergeCell,ODE_RNN,ODEOneCell,CDE
 from torch import nn
 from collections import defaultdict
+from typing import List, Tuple
+
+
+class ProbabilityHeads(nn.Module):
+    """Transition/dwell heads added on top of the original AJ backbone."""
+
+    def __init__(self, hidden_dim, num_states, embed_dim=8):
+        super().__init__()
+        self.state_emb = nn.Embedding(num_states, embed_dim)
+        self.trans_prior = nn.Embedding(num_states, num_states)
+        nn.init.zeros_(self.trans_prior.weight)
+        mid_dim = max(1, hidden_dim // 2)
+        self.trans_head = nn.Sequential(
+            nn.Linear(hidden_dim + embed_dim, mid_dim),
+            nn.Tanh(),
+            nn.Linear(mid_dim, num_states),
+        )
+        self.tau_head = nn.Sequential(
+            nn.Linear(hidden_dim + embed_dim, mid_dim),
+            nn.ReLU(),
+            nn.Linear(mid_dim, 2),
+            nn.Softplus(),
+        )
+
+    def forward(self, z_k, s_k):
+        s_idx = s_k.squeeze(-1).long()
+        emb = self.state_emb(s_idx)
+        features = torch.cat([z_k, emb], dim=-1)
+        logits = self.trans_head(features) + self.trans_prior(s_idx)
+        trans_prob = torch.softmax(logits, dim=-1)
+        tau_params = self.tau_head(features) + 1e-6
+        return logits, trans_prob, tau_params
 
 
 class AJ_ODENets(nn.Module):
@@ -21,6 +53,15 @@ class AJ_ODENets(nn.Module):
         self.linear_decoder = linear_decoder
         self.y_mean = nn.Parameter(torch.FloatTensor(y_mean), requires_grad=False)
         self.y_std = nn.Parameter(torch.FloatTensor(y_std), requires_grad=False)
+        embed_dim = 8
+        if isinstance(odes_para, list) and len(odes_para) > 0:
+            embed_dim = int(odes_para[0].get('state_emb_dim', 8))
+        self.prob_heads = ProbabilityHeads(hidden_dim=self.k_h + self.k_out,
+                                           num_states=self.ode_nums,
+                                           embed_dim=embed_dim)
+        self.trans_logits_list = []
+        self.trans_probs_list = []
+        self.tau_params_list = []
         if cell_type == 'merge':
             ODECellClass = ODEMergeCell
         elif cell_type == 'rnn':
@@ -98,6 +139,11 @@ class AJ_ODENets(nn.Module):
         if transformations_rules is not None:
             for t in transformations_rules:
                 self.add_transform(t['from'], t['to'], t['rules'])
+
+    def reset_prob_buffers(self):
+        self.trans_logits_list = []
+        self.trans_probs_list = []
+        self.tau_params_list = []
 
     def make_decoder(self, k_h, k_out):
         if self.linear_decoder:
@@ -306,9 +352,21 @@ class AJ_ODENets(nn.Module):
 
         updated_indices = (s.squeeze(dim=-1) != new_s.squeeze(dim=-1))
         new_cum_t[updated_indices] = 0
+        full_logits = torch.full((xt.shape[0], self.ode_nums), float('nan'), device=xt.device)
+        full_trans = torch.full((xt.shape[0], self.ode_nums), float('nan'), device=xt.device)
+        full_tau = torch.full((xt.shape[0], 2), float('nan'), device=xt.device)
+        if torch.any(updated_indices):
+            z_k = new_ht[updated_indices]
+            s_k = s[updated_indices].long()
+            p_logits, p_trans, p_tau = self.prob_heads(z_k, s_k)
+            full_logits[updated_indices] = p_logits
+            full_trans[updated_indices] = p_trans
+            full_tau[updated_indices] = p_tau
+        self.trans_logits_list.append(full_logits)
+        self.trans_probs_list.append(full_trans)
+        self.tau_params_list.append(full_tau)
 
         return self.decode_y(new_ht), torch.cat([new_ht, new_cum_t, new_s.float()], dim=-1)
-
 
 
 

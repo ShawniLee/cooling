@@ -2,6 +2,7 @@
 # -*- coding:utf8 -*-
 
 import torch
+from typing import List
 
 from common.modules import MSELoss_nan
 from torch import nn
@@ -84,9 +85,11 @@ class AJ_MIMO(nn.Module):
         state = state0
         outputs = []
         states = []
+        if hasattr(model, 'reset_prob_buffers'):
+            model.reset_prob_buffers()
         inputs = expand_cell(inputs)
         inputs = torch.cat([in_x, inputs], dim=-1)
-        t = torch.arange(start=0, end=inputs.shape[1]/10, step=0.1).cuda()
+        t = torch.arange(start=0, end=inputs.shape[1]/10, step=0.1, device=inputs.device)
         if self.cell_type == 'cde':
             train_coeffs = natural_cubic_spline_coeffs(t, in_x)
             spline = NaturalCubicSpline(t, train_coeffs)
@@ -109,7 +112,23 @@ class AJ_MIMO(nn.Module):
         outputs = torch.stack(outputs, dim=1)  # outputs: (batch, seq_len, 2)
         states = torch.stack(states, dim=1)
 
-        return outputs, states
+        trans_logits = None
+        trans_probs = None
+        tau_params = None
+        if hasattr(model, 'trans_logits_list') and len(model.trans_logits_list) > 0:
+            trans_logits = torch.stack(model.trans_logits_list, dim=1)
+        if hasattr(model, 'trans_probs_list') and len(model.trans_probs_list) > 0:
+            trans_probs = torch.stack(model.trans_probs_list, dim=1)
+        if hasattr(model, 'tau_params_list') and len(model.tau_params_list) > 0:
+            tau_params = torch.stack(model.tau_params_list, dim=1)
+
+        return {
+            'y': outputs,
+            'states': states,
+            'trans_logits': trans_logits,
+            'trans_probs': trans_probs,
+            'tau_params': tau_params,
+        }
 
     def select_aj_states(self, states):
         return self.aj_odes_forward.select_aj_states(states)
@@ -122,7 +141,8 @@ class AJ_MIMO(nn.Module):
         :param last:
         :return:
         """
-        outputs, states = self.forward_posterior(inputs,torch.cat([inputs, outputs], dim=-1), aj_states=aj_states, dt=dt)
+        posterior = self.forward_posterior(inputs,torch.cat([inputs, outputs], dim=-1), aj_states=aj_states, dt=dt)
+        states = posterior['states']
 
         return states[:, -1] if last else states
 
@@ -144,10 +164,12 @@ class AJ_MIMO(nn.Module):
         history_dt_tn, predicted_dt_tn = dt_tn[:, :history_length], dt_tn[:, history_length:]
 
         # Y_pred, h_pred = model(X_tn, state0=htrain_pred[:, -1, :], dt=dt_tn)
-        Y_pred, h_pred = self.forward_prediction(
+        pred = self.forward_prediction(
             predicted_X_tn,
             state0=self.generate_state0(history_X_tn, history_Y_tn, history_s_tn, history_dt_tn),
             aj_states=future_s_tn,
             dt=predicted_dt_tn)
+        Y_pred = pred['y']
+        h_pred = pred['states']
 
         return Y_pred, h_pred
