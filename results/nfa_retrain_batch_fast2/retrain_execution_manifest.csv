@@ -1,0 +1,17 @@
+task_id,run_name,gpu_id,status,returncode,elapsed_sec,log_path
+0,h10_k10_g2_4_lr_0p0005_a_1,0,ok,0,6108.014679431915,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h10_k10_g2_4_lr_0p0005_a_1/runner.log
+1,h10_k10_g2_4_lr_0p001_a_1,1,ok,0,6258.158493280411,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h10_k10_g2_4_lr_0p001_a_1/runner.log
+2,h10_k10_g2_6_lr_0p0005_a_1,0,ok,0,5914.204474449158,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h10_k10_g2_6_lr_0p0005_a_1/runner.log
+3,h10_k10_g2_6_lr_0p001_a_1,1,ok,0,6005.663652896881,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h10_k10_g2_6_lr_0p001_a_1/runner.log
+4,h10_k20_g2_4_lr_0p0005_a_1,0,ok,0,5982.905256032944,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h10_k20_g2_4_lr_0p0005_a_1/runner.log
+5,h10_k20_g2_4_lr_0p001_a_1,1,ok,0,5979.587114572525,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h10_k20_g2_4_lr_0p001_a_1/runner.log
+6,h10_k20_g2_6_lr_0p0005_a_1,0,ok,0,5952.197088003159,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h10_k20_g2_6_lr_0p0005_a_1/runner.log
+7,h10_k20_g2_6_lr_0p001_a_1,1,ok,0,5935.739060878754,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h10_k20_g2_6_lr_0p001_a_1/runner.log
+8,h20_k10_g2_4_lr_0p0005_a_1,0,ok,0,6236.078128814697,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h20_k10_g2_4_lr_0p0005_a_1/runner.log
+9,h20_k10_g2_4_lr_0p001_a_1,1,ok,0,5891.952771663666,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h20_k10_g2_4_lr_0p001_a_1/runner.log
+10,h20_k10_g2_6_lr_0p0005_a_1,0,ok,0,6074.750582933426,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h20_k10_g2_6_lr_0p0005_a_1/runner.log
+11,h20_k10_g2_6_lr_0p001_a_1,1,ok,0,5947.647452116013,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h20_k10_g2_6_lr_0p001_a_1/runner.log
+12,h20_k20_g2_4_lr_0p0005_a_1,0,ok,0,5942.758620023727,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h20_k20_g2_4_lr_0p0005_a_1/runner.log
+13,h20_k20_g2_4_lr_0p001_a_1,1,ok,0,6197.852272510529,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h20_k20_g2_4_lr_0p001_a_1/runner.log
+14,h20_k20_g2_6_lr_0p0005_a_1,0,ok,0,5952.568699359894,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h20_k20_g2_6_lr_0p0005_a_1/runner.log
+15,h20_k20_g2_6_lr_0p001_a_1,1,ok,0,6065.725785493851,/data/Code/cooling/results/nfa_retrain_batch_fast2/runs/h20_k20_g2_6_lr_0p001_a_1/runner.log

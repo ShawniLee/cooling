@@ -1,0 +1,37 @@
+{
+  "dataset_root": "/data/Code/cooling/data/DC/DC_loose_rebuild_V35_V38",
+  "results_dir": "/data/Code/cooling/new_repo_opt_compat/results/stage3_eval_quick",
+  "nfa_checkpoint": "/data/Code/cooling/results/stage3/mdn_2comp/last_checkpoint.pt",
+  "nfa_history_len": 10,
+  "expb_early_factors": [
+    0.75
+  ],
+  "expb_late_factors": [
+    1.25
+  ],
+  "expd_early_offsets": null,
+  "expd_late_offsets": null,
+  "expd_adaptive_ratios": [
+    0.2
+  ],
+  "expd_late_noise_scale": 0.01,
+  "baseline_ckpt_dir": "/data/Code/cooling/new_repo_opt_compat/results/baseline_ckpts",
+  "b1_checkpoint": "/data/Code/cooling/new_repo_opt_compat/results/baseline_ckpts/b1_semimarkov.pt",
+  "b2_checkpoint": "/data/Code/cooling/new_repo_opt_compat/results/baseline_ckpts/b2_discrete.pt",
+  "b3_checkpoint": "/data/Code/cooling/new_repo_opt_compat/results/baseline_ckpts/b3_naiveode.pt",
+  "reuse_baselines": true,
+  "reuse_baselines_strict": true,
+  "saved_baselines": true,
+  "num_states": 43,
+  "feature_dim": 8,
+  "models": [
+    "NFA-ODE",
+    "B1-SemiMarkov",
+    "B2-gru",
+    "B3-NaiveODE"
+  ],
+  "exp_B_rows": 0,
+  "exp_D_rows": 0,
+  "exp_C_rows": 4,
+  "only_exp_c": true
+}

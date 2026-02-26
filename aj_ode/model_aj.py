@@ -121,6 +121,11 @@ class AJ_MIMO(nn.Module):
             trans_probs = torch.stack(model.trans_probs_list, dim=1)
         if hasattr(model, 'tau_params_list') and len(model.tau_params_list) > 0:
             tau_params = torch.stack(model.tau_params_list, dim=1)
+            # MDN timing params per transition event: [log_pi(2), mu(2), sigma(2)].
+            if tau_params.shape[-1] != 6:
+                raise RuntimeError(
+                    f'Expected MDN tau_params last dim=6, got {tau_params.shape[-1]}.'
+                )
 
         return {
             'y': outputs,

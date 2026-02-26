@@ -1,0 +1,16 @@
+task_id,run_name,beta,score_mode,gpu_id,status,returncode,elapsed_sec,log_path
+0,beta_0p01__mode_dir_only,0.01,dir_only,0,ok,0,1707.9028978347778,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p01__mode_dir_only/runner.log
+1,beta_0p01__mode_time_only,0.01,time_only,2,ok,0,1528.703447341919,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p01__mode_time_only/runner.log
+2,beta_0p01__mode_dir_plus_time,0.01,dir_plus_time,0,ok,0,1706.1987121105194,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p01__mode_dir_plus_time/runner.log
+3,beta_0p02__mode_dir_only,0.02,dir_only,2,ok,0,1485.8356890678406,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p02__mode_dir_only/runner.log
+4,beta_0p02__mode_time_only,0.02,time_only,0,ok,0,1712.6928408145905,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p02__mode_time_only/runner.log
+5,beta_0p02__mode_dir_plus_time,0.02,dir_plus_time,2,ok,0,1503.0633988380432,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p02__mode_dir_plus_time/runner.log
+6,beta_0p03__mode_dir_only,0.03,dir_only,0,ok,0,1695.6673035621643,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p03__mode_dir_only/runner.log
+7,beta_0p03__mode_time_only,0.03,time_only,2,ok,0,1480.670486688614,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p03__mode_time_only/runner.log
+8,beta_0p03__mode_dir_plus_time,0.03,dir_plus_time,0,ok,0,1708.2875726222992,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p03__mode_dir_plus_time/runner.log
+9,beta_0p05__mode_dir_only,0.05,dir_only,2,ok,0,1562.2008044719696,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p05__mode_dir_only/runner.log
+10,beta_0p05__mode_time_only,0.05,time_only,0,ok,0,1680.6472692489624,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p05__mode_time_only/runner.log
+11,beta_0p05__mode_dir_plus_time,0.05,dir_plus_time,2,ok,0,1498.5517220497131,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p05__mode_dir_plus_time/runner.log
+12,beta_0p08__mode_dir_only,0.08,dir_only,0,ok,0,1685.4513142108917,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p08__mode_dir_only/runner.log
+13,beta_0p08__mode_time_only,0.08,time_only,2,ok,0,1578.7594738006592,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p08__mode_time_only/runner.log
+14,beta_0p08__mode_dir_plus_time,0.08,dir_plus_time,0,ok,0,1919.136210680008,/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/runs/beta_0p08__mode_dir_plus_time/runner.log

@@ -1,0 +1,16 @@
+current_metrics=/data/Code/cooling/results/ablation_formal/current_smoke_parallel_check2/metrics.json
+minimal_metrics=/data/Code/cooling/results/ablation_formal/minimal90_smoke_parallel_check2/metrics.json
+
+loss       current=3.387721061706543 minimal90=3.6855335235595703
+recon      current=0.7488231658935547 minimal90=0.4615894556045532
+trans      current=0.564382791519165 minimal90=0.48197799921035767
+tau        current=2.0745151042938232 minimal90=2.7419660091400146
+rmse       current=0.8653456744954782 minimal90=0.6794037542494271
+mae        current=0.7364757431549923 minimal90=0.6201892203221749
+trans_acc  current=0.8260869565217391 minimal90=0.8260869565217391
+trans_count current=69.0 minimal90=69.0
+
+delta_loss (minimal-current) = 0.29781246185302734
+delta_rmse (minimal-current) = -0.18594192024605105
+delta_mae (minimal-current) = -0.11628652283281737
+delta_trans_acc (minimal-current) = 0.0

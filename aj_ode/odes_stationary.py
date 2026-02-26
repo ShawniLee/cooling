@@ -3,6 +3,7 @@
 import torch
 from aj_ode.modules import Predictor, ODEMergeCell,ODE_RNN,ODEOneCell,CDE
 from torch import nn
+import torch.nn.functional as F
 from collections import defaultdict
 from typing import List, Tuple
 
@@ -12,6 +13,7 @@ class ProbabilityHeads(nn.Module):
 
     def __init__(self, hidden_dim, num_states, embed_dim=8):
         super().__init__()
+        self.num_tau_components = 2
         self.state_emb = nn.Embedding(num_states, embed_dim)
         self.trans_prior = nn.Embedding(num_states, num_states)
         nn.init.zeros_(self.trans_prior.weight)
@@ -24,8 +26,7 @@ class ProbabilityHeads(nn.Module):
         self.tau_head = nn.Sequential(
             nn.Linear(hidden_dim + embed_dim, mid_dim),
             nn.ReLU(),
-            nn.Linear(mid_dim, 2),
-            nn.Softplus(),
+            nn.Linear(mid_dim, self.num_tau_components * 3),
         )
 
     def forward(self, z_k, s_k):
@@ -34,7 +35,12 @@ class ProbabilityHeads(nn.Module):
         features = torch.cat([z_k, emb], dim=-1)
         logits = self.trans_head(features) + self.trans_prior(s_idx)
         trans_prob = torch.softmax(logits, dim=-1)
-        tau_params = self.tau_head(features) + 1e-6
+        raw_tau = self.tau_head(features)
+        raw_pi, mu, raw_sigma = torch.split(raw_tau, self.num_tau_components, dim=-1)
+        log_pi = F.log_softmax(raw_pi, dim=-1)
+        sigma = F.softplus(raw_sigma) + 1e-5
+        sigma = torch.clamp(sigma, min=1e-3, max=10.0)
+        tau_params = torch.cat([log_pi, mu, sigma], dim=-1)
         return logits, trans_prob, tau_params
 
 
@@ -354,7 +360,7 @@ class AJ_ODENets(nn.Module):
         new_cum_t[updated_indices] = 0
         full_logits = torch.full((xt.shape[0], self.ode_nums), float('nan'), device=xt.device)
         full_trans = torch.full((xt.shape[0], self.ode_nums), float('nan'), device=xt.device)
-        full_tau = torch.full((xt.shape[0], 2), float('nan'), device=xt.device)
+        full_tau = torch.full((xt.shape[0], 6), float('nan'), device=xt.device)
         if torch.any(updated_indices):
             z_k = new_ht[updated_indices]
             s_k = s[updated_indices].long()
@@ -367,6 +373,5 @@ class AJ_ODENets(nn.Module):
         self.tau_params_list.append(full_tau)
 
         return self.decode_y(new_ht), torch.cat([new_ht, new_cum_t, new_s.float()], dim=-1)
-
 
 

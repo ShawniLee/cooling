@@ -1,0 +1,38 @@
+{
+  "best_epoch": 1,
+  "best_val_loss": 25.141239166259766,
+  "last_epoch": 1,
+  "status": "interrupted",
+  "history": [
+    {
+      "epoch": 1,
+      "train": {
+        "loss": 25.858763732910155,
+        "recon": 1.1855421209335326,
+        "trans": 0.9120514512062072,
+        "tau": 5.256253757476807,
+        "rmse": 1.0892216136524855,
+        "mae": 0.9345183312873474,
+        "trans_acc": 0.8018963765662038,
+        "trans_count": 2953.0,
+        "num_sequences": 50.0
+      },
+      "val": {
+        "loss": 25.141239166259766,
+        "recon": 1.157069206237793,
+        "trans": 0.8969106674194336,
+        "tau": 5.099132061004639,
+        "rmse": 1.0756715209080434,
+        "mae": 0.9199295522737226,
+        "trans_acc": 0.8033635187580854,
+        "trans_count": 773.0,
+        "num_sequences": 13.0
+      },
+      "is_best": true,
+      "best_epoch_so_far": 1,
+      "best_val_loss_so_far": 25.141239166259766,
+      "timestamp": "2026-02-23 03:14:19"
+    }
+  ],
+  "elapsed_seconds": 1804.206399679184
+}

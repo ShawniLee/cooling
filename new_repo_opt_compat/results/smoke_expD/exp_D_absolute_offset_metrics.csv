@@ -1,0 +1,3 @@
+model,baseline_detection_rate,threshold_beta,abs_early_sensitivity_auc,abs_late_sensitivity_auc,abs_offset_sensitivity_index,beta
+NFA-ODE,0.125,9.338098467046416,0.125,0.125,0.0,0.1
+B1-SemiMarkov,0.625,100.04110170155764,0.6406249999999999,0.65625,0.03125,0.1

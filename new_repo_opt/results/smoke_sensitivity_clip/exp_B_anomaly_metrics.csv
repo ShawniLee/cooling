@@ -1,0 +1,3 @@
+model,auroc_real,auprc_real,det_rate_real@fpr_0.1,det_rate_real@threshold_beta,threshold_beta,baseline_normal_detection_rate,timing_early_sensitivity_auc,timing_late_sensitivity_auc,timing_sensitivity_index,mean_dir_score,mean_time_score
+NFA-ODE,,,,,8.485007107022916,0.125,0.125,0.22916666666666666,0.0625,3.0969021320343018,2.747028185516463
+B1-SemiMarkov,,,,,102.1137280754745,0.0625,0.0625,0.0625,0.0,1.960780382156372,57.66768395353914

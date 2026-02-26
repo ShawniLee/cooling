@@ -116,6 +116,30 @@ venv.bak/
 /test/
 /mydata/
 /mydata2/
-/results/
+# Experiment outputs: keep only lightweight key metrics, drop model artifacts.
+**/results*/**
+!**/results*/**/
+!**/results*/**/*metrics*.json
+!**/results*/**/*metrics*.jsonl
+!**/results*/**/*metrics*.csv
+!**/results*/**/*summary*.json
+!**/results*/**/*summary*.csv
+!**/results*/**/*summary*.txt
+!**/results*/**/*ranking*.csv
+!**/results*/**/*manifest*.csv
+!**/results*/**/*.md
+**/results*/**/*.pt
+**/results*/**/*.pth
+**/results*/**/*.ckpt
+**/results*/**/checkpoints/**
+**/results*/**/*config*.json
+**/results*/**/*.pkl
+**/results*/**/*.npy
+**/results*/**/*.npz
+**/results*/**/*.png
+**/results*/**/*.jpg
+**/results*/**/*.jpeg
+**/results*/**/*.webp
 
 data/thickener
+data/

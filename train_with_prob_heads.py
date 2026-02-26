@@ -247,20 +247,37 @@ def compute_global_y_stats(dataset: Dataset) -> Tuple[np.ndarray, np.ndarray]:
     return y_mean, y_std
 
 
-class WeibullNLL(nn.Module):
-    """Negative log-likelihood of Weibull distribution."""
+class MixtureLogNormalNLL(nn.Module):
+    """Stable NLL for a 2-component Log-Normal MDN."""
+
+    def __init__(self, eps: float = 1e-6):
+        super().__init__()
+        self.eps = float(eps)
+        self.log2pi = float(np.log(2.0 * np.pi))
 
     def forward(self, params: torch.Tensor, tau: torch.Tensor) -> torch.Tensor:
-        kappa = params[:, 0]
-        lam = params[:, 1]
-        eps = 1e-6
-        log_pdf = (
-            torch.log(kappa + eps)
-            - torch.log(lam + eps)
-            + (kappa - 1) * (torch.log(tau + eps) - torch.log(lam + eps))
-            - ((tau + eps) / (lam + eps)) ** kappa
+        # params layout: [log_pi(2), mu(2), sigma(2)]
+        log_pi = params[:, 0:2]
+        mu = params[:, 2:4]
+        sigma = params[:, 4:6]
+
+        log_pi = F.log_softmax(log_pi, dim=-1)
+        sigma = torch.clamp(sigma, min=1e-3, max=10.0)
+
+        tau_safe = tau.clamp_min(self.eps)
+        log_tau = torch.log(tau_safe).unsqueeze(-1)
+        z = (log_tau - mu) / (sigma + self.eps)
+
+        # log p(tau | mu, sigma) for LogNormal:
+        # -log(tau) - log(sigma) - 0.5*log(2*pi) - 0.5*z^2
+        component_log_pdf = (
+            -log_tau
+            - torch.log(sigma + self.eps)
+            - 0.5 * self.log2pi
+            - 0.5 * z.square()
         )
-        return -log_pdf.mean()
+        mix_log_pdf = torch.logsumexp(log_pi + component_log_pdf, dim=-1)
+        return -mix_log_pdf.mean()
 
 
 def build_model(
@@ -554,7 +571,7 @@ def run_epoch(
     args: argparse.Namespace,
     mse_loss: nn.Module,
     ce_loss: nn.Module,
-    weibull_nll: nn.Module,
+    tau_nll: nn.Module,
     optimizer: Optional[optim.Optimizer] = None,
     scaler: Optional[GradScaler] = None,
     epoch: Optional[int] = None,
@@ -683,7 +700,7 @@ def run_epoch(
                         loss_trans = F.nll_loss(torch.log(safe_prob), trans_gt)
                         trans_hat = safe_prob.argmax(dim=-1)
 
-                    loss_tau = weibull_nll(tau_pred, tau_gt)
+                    loss_tau = tau_nll(tau_pred, tau_gt)
                     trans_correct += int((trans_hat == trans_gt).sum().item())
                     trans_total += int(trans_gt.numel())
                 else:
@@ -851,7 +868,7 @@ def train(args: argparse.Namespace) -> None:
     optimizer = optim.Adam(model.parameters(), lr=args.lr)
     mse_loss = nn.MSELoss()
     ce_loss = nn.CrossEntropyLoss(ignore_index=args.ignore_index)
-    weibull_nll = WeibullNLL()
+    tau_nll = MixtureLogNormalNLL()
     scaler = GradScaler(enabled=bool(args.amp and device.type == 'cuda'))
 
     train_lengths = get_sequence_lengths(train_dataset)
@@ -917,7 +934,7 @@ def train(args: argparse.Namespace) -> None:
                 args=args,
                 mse_loss=mse_loss,
                 ce_loss=ce_loss,
-                weibull_nll=weibull_nll,
+                tau_nll=tau_nll,
                 optimizer=optimizer,
                 scaler=scaler,
                 epoch=epoch,
@@ -932,7 +949,7 @@ def train(args: argparse.Namespace) -> None:
                 args=args,
                 mse_loss=mse_loss,
                 ce_loss=ce_loss,
-                weibull_nll=weibull_nll,
+                tau_nll=tau_nll,
                 optimizer=None,
                 epoch=epoch,
                 phase='val',
@@ -1007,7 +1024,7 @@ def train(args: argparse.Namespace) -> None:
             args=args,
             mse_loss=mse_loss,
             ce_loss=ce_loss,
-            weibull_nll=weibull_nll,
+            tau_nll=tau_nll,
             optimizer=None,
             phase='test',
             log_fn=logger,

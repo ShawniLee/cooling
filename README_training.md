@@ -58,7 +58,7 @@ python3 train_with_prob_heads.py \
 - ``--epochs``：训练轮数，默认 5。
 - ``--lr``：学习率，默认 1e-3。
 - ``--gamma1``：重建损失权重 (MSE)，默认 1.0。
-- ``--gamma2``：概率头损失权重 (交叉熵 + 韦布尔 NLL)，默认 1.0。
+- ``--gamma2``：概率头损失权重 (交叉熵 + LogNormal-MDN NLL)，默认 1.0。
 - ``--history-len``：用于 posterior 初始化的历史步长，默认 10。
 - ``--batch-size``：每个 mini-batch 的序列数，默认 8。
 - ``--bucket-size-multiplier``：按长度分桶时的池大小系数（`pool=batch_size*multiplier`），默认 20。
@@ -72,11 +72,11 @@ python3 train_with_prob_heads.py \
 
 * 脚本按 mini-batch 训练（默认 ``batch_size=8``），并使用“按长度分桶 + padding + mask”减少无效计算。每个 batch 的核心步骤如下：
   1. **Posterior 初始化**：截取前 ``history_len`` 步历史输入与输出，调用 `model.forward_posterior` 获取 ODE 隐状态初始值；
-  2. **前向预测**：对剩余序列调用 `model.forward_prediction`，获得连续输出 `y_pred`、转移概率矩阵 `trans_probs` 和韦布尔参数 `tau_params`；
+  2. **前向预测**：对剩余序列调用 `model.forward_prediction`，获得连续输出 `y_pred`、转移概率矩阵 `trans_probs` 和 MDN 时间参数 `tau_params=[log_pi(2), mu(2), sigma(2)]`；
   3. **损失计算**：
      - 重建损失：使用均方误差 (MSE) 计算 `y_pred` 与真实输出之差；
      - 转移损失：根据离散状态序列计算哪些时间步发生了状态切换，将目标状态作为标签，对应时间步的 `trans_probs` 使用交叉熵；
-     - 停留时间损失：在状态切换处计算前一段的停留时长，使用预测的 `(κ, λ)` 参数和真实停留时间计算韦布尔分布的负对数似然；
+     - 停留时间损失：在状态切换处计算前一段的停留时长，使用 `MixtureLogNormalNLL` 在 `log(tau)` 域计算 2 分量 LogNormal 混合的负对数似然；
   4. **权重求和**：总损失为 `gamma1 * MSE + gamma2 * (CE + NLL)`；按需求调整 `gamma1`、`gamma2`。
 
 * 该脚本为示例性质，默认按每个序列独立训练。可根据需要改写为批量训练或增加验证逻辑。

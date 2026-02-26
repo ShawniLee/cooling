@@ -1,0 +1,5 @@
+model,auroc,auprc,detection_rate@fpr_0.05,mean_dir_score,mean_time_score
+NFA-ODE,,,,3.7933409214019775,3.6108102680521275
+B1-SemiMarkov,,,,1.3697084188461304,inf
+B2-gru,,,,3.6568870544433594,3.1809145956332054
+B3-NaiveODE,,,,3.5910751819610596,0.0

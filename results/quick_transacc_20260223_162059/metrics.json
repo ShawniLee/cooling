@@ -1,0 +1,151 @@
+{
+  "best_epoch": 4,
+  "best_val_loss": 4.973996639251709,
+  "last_epoch": 4,
+  "status": "finished",
+  "history": [
+    {
+      "epoch": 1,
+      "train": {
+        "loss": 5.7124247550964355,
+        "recon": 0.3839093744754791,
+        "trans": 0.6257117390632629,
+        "tau": 1.6141078472137451,
+        "rmse": 0.6196042123872406,
+        "mae": 0.5111799504206731,
+        "trans_acc": 0.9285714285714286,
+        "trans_count": 14.0,
+        "num_sequences": 5.0
+      },
+      "val": {
+        "loss": 5.211662769317627,
+        "recon": 0.378429114818573,
+        "trans": 0.5670016407966614,
+        "tau": 1.4861027002334595,
+        "rmse": 0.6151659474309398,
+        "mae": 0.5301403495592949,
+        "trans_acc": 1.0,
+        "trans_count": 15.0,
+        "num_sequences": 5.0
+      },
+      "is_best": true,
+      "best_epoch_so_far": 1,
+      "best_val_loss_so_far": 5.211662769317627,
+      "best_val_trans_acc_so_far": 1.0,
+      "best_val_trans_so_far": 0.5670016407966614,
+      "best_metric_name": "val_trans_acc",
+      "timestamp": "2026-02-23 16:21:06"
+    },
+    {
+      "epoch": 2,
+      "train": {
+        "loss": 5.712425231933594,
+        "recon": 0.3839093744754791,
+        "trans": 0.6257117986679077,
+        "tau": 1.6141079664230347,
+        "rmse": 0.6196042123872406,
+        "mae": 0.5111799504206731,
+        "trans_acc": 0.9285714285714286,
+        "trans_count": 14.0,
+        "num_sequences": 5.0
+      },
+      "val": {
+        "loss": 5.130099296569824,
+        "recon": 0.35310032963752747,
+        "trans": 0.5600986480712891,
+        "tau": 1.4810489416122437,
+        "rmse": 0.5942224630025854,
+        "mae": 0.5065882286658654,
+        "trans_acc": 1.0,
+        "trans_count": 15.0,
+        "num_sequences": 5.0
+      },
+      "is_best": true,
+      "best_epoch_so_far": 2,
+      "best_val_loss_so_far": 5.130099296569824,
+      "best_val_trans_acc_so_far": 1.0,
+      "best_val_trans_so_far": 0.5600986480712891,
+      "best_metric_name": "val_trans_acc",
+      "timestamp": "2026-02-23 16:21:08"
+    },
+    {
+      "epoch": 3,
+      "train": {
+        "loss": 5.633177280426025,
+        "recon": 0.35987362265586853,
+        "trans": 0.6189560294151306,
+        "tau": 1.6082756519317627,
+        "rmse": 0.5998946920723024,
+        "mae": 0.4889774889823718,
+        "trans_acc": 0.9285714285714286,
+        "trans_count": 14.0,
+        "num_sequences": 5.0
+      },
+      "val": {
+        "loss": 5.050831317901611,
+        "recon": 0.3291983902454376,
+        "trans": 0.5532856583595276,
+        "tau": 1.4767382144927979,
+        "rmse": 0.5737581415090479,
+        "mae": 0.48344732822516023,
+        "trans_acc": 1.0,
+        "trans_count": 15.0,
+        "num_sequences": 5.0
+      },
+      "is_best": true,
+      "best_epoch_so_far": 3,
+      "best_val_loss_so_far": 5.050831317901611,
+      "best_val_trans_acc_so_far": 1.0,
+      "best_val_trans_so_far": 0.5532856583595276,
+      "best_metric_name": "val_trans_acc",
+      "timestamp": "2026-02-23 16:21:09"
+    },
+    {
+      "epoch": 4,
+      "train": {
+        "loss": 5.556144714355469,
+        "recon": 0.33726656436920166,
+        "trans": 0.6122823357582092,
+        "tau": 1.603096842765808,
+        "rmse": 0.5807465574606567,
+        "mae": 0.4675228803585737,
+        "trans_acc": 0.9285714285714286,
+        "trans_count": 14.0,
+        "num_sequences": 5.0
+      },
+      "val": {
+        "loss": 4.973996639251709,
+        "recon": 0.3067285120487213,
+        "trans": 0.5465930700302124,
+        "tau": 1.4726179838180542,
+        "rmse": 0.5538307644262821,
+        "mae": 0.46071188902243587,
+        "trans_acc": 1.0,
+        "trans_count": 15.0,
+        "num_sequences": 5.0
+      },
+      "is_best": true,
+      "best_epoch_so_far": 4,
+      "best_val_loss_so_far": 4.973996639251709,
+      "best_val_trans_acc_so_far": 1.0,
+      "best_val_trans_so_far": 0.5465930700302124,
+      "best_metric_name": "val_trans_acc",
+      "timestamp": "2026-02-23 16:21:11"
+    }
+  ],
+  "elapsed_seconds": 7.271723031997681,
+  "best_val_trans_acc": 1.0,
+  "best_val_trans": 0.5465930700302124,
+  "best_metric_name": "val_trans_acc",
+  "test": {
+    "loss": 4.973505020141602,
+    "recon": 0.31292924284935,
+    "trans": 0.5465875267982483,
+    "tau": 1.4393787384033203,
+    "rmse": 0.5594007948679357,
+    "mae": 0.43165064102564105,
+    "trans_acc": 1.0,
+    "trans_count": 15.0,
+    "num_sequences": 5.0
+  }
+}

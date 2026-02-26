@@ -1,0 +1,15 @@
+{
+  "dataset_root": "/data/Code/cooling/data/DC/DC_loose_rebuild_V35_V38",
+  "results_dir": "/data/Code/cooling/new_repo/results/quick_check",
+  "nfa_checkpoint": "/data/Code/cooling/results/prob_heads_explicit_gpu1_bs8_amp_20260219_155820/best_model.pt",
+  "num_states": 43,
+  "feature_dim": 8,
+  "models": [
+    "NFA-ODE",
+    "B1-SemiMarkov",
+    "B2-gru",
+    "B3-NaiveODE"
+  ],
+  "exp_B_rows": 4,
+  "exp_C_rows": 4
+}

@@ -1,0 +1,57 @@
+{
+  "args": {
+    "dataset_root": "/data/Code/cooling/data/DC/DC_loose_rebuild_V35_V38",
+    "nfa_checkpoint": "/data/Code/cooling/results/nfa_npz_retrain_h10_logits_prior/best_model.pt",
+    "results_dir": "new_repo_opt_compat/results/state_duration_multimodality_run1",
+    "analysis_split": "train",
+    "baseline_train_split": "train",
+    "baseline_test_split": "test_negative",
+    "nfa_history_len": -1,
+    "device": "cuda",
+    "max_events": 0,
+    "min_events_per_state": 25,
+    "random_seed": 20260225,
+    "state_acc_thresh": 0.7,
+    "state_ari_thresh": 0.2,
+    "state_median_ratio_thresh": 1.5,
+    "log_every": 200
+  },
+  "summary": {
+    "analysis_split": "train",
+    "analysis_events": 2953,
+    "states_analyzed": 43,
+    "weighted_align_acc": 0.6749068743650525,
+    "weighted_ari": 0.16277318726705695,
+    "weighted_nmi": 0.16504208711620827,
+    "multimodal_states": 38,
+    "multimodal_event_fraction": 0.9031493396545885,
+    "separable_states": 5,
+    "separable_event_fraction_multimodal": 0.24296962879640044,
+    "weighted_ari_multimodal": 0.1807312924929754,
+    "quantile_bins": {
+      "class_0": [
+        0.0,
+        1.75
+      ],
+      "class_1": [
+        1.75,
+        5.549995422363281
+      ],
+      "class_2": [
+        5.549995422363281,
+        Infinity
+      ]
+    },
+    "baseline": {
+      "train_split": "train",
+      "test_split": "test_negative",
+      "global_majority_accuracy": 0.3289349670122526,
+      "global_majority_macro_f1": 0.16501182033096926,
+      "state_majority_accuracy": 0.7540056550424128,
+      "state_majority_macro_f1": 0.7542065657790135,
+      "latent_logreg_accuracy": 0.5796418473138548,
+      "latent_logreg_macro_f1": 0.5795774335420808
+    },
+    "recommendation": "MDN"
+  }
+}

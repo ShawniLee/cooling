@@ -1,0 +1,38 @@
+{
+  "config": {
+    "dataset_root": "/data/Code/cooling/data/DC/DC_loose_rebuild_V35_V38",
+    "output_root": "/data/Code/cooling/new_repo_opt/results_stage1_grid_valid",
+    "nfa_checkpoint": "/data/Code/cooling/results/nfa_npz_retrain_h10_logits_prior/best_model.pt",
+    "baseline_ckpt_dir": "/data/Code/cooling/new_repo_opt/results_dir_only/baseline_ckpts",
+    "gpu_ids": [
+      "0",
+      "2"
+    ],
+    "betas": [
+      0.01,
+      0.02,
+      0.03,
+      0.05,
+      0.08
+    ],
+    "score_modes": [
+      "dir_only",
+      "time_only",
+      "dir_plus_time"
+    ],
+    "weights": {
+      "auprc": 0.35,
+      "b_index": 0.3,
+      "d_index": 0.25,
+      "macro_f1": 0.1
+    },
+    "created_at_epoch": 1771772567.9358861,
+    "task_count": 15
+  },
+  "execution_manifest_csv": "/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/grid_execution_manifest.csv",
+  "ranking_csv": "/data/Code/cooling/new_repo_opt/results_stage1_grid_valid/grid_ranking.csv",
+  "num_execution_rows": 15,
+  "num_metrics_ok": 0,
+  "num_metrics_failed": 15,
+  "best_run": null
+}
